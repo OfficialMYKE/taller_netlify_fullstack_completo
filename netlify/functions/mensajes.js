@@ -1,9 +1,5 @@
 const { createClient } = require("@supabase/supabase-js");
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_ANON_KEY;
-const supabase = createClient(supabaseUrl, supabaseKey);
-
 function respuesta(statusCode, data) {
   return {
     statusCode,
@@ -18,8 +14,21 @@ function validarEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function getSupabase() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error("Faltan las variables de entorno SUPABASE_URL o SUPABASE_ANON_KEY");
+  }
+
+  return createClient(supabaseUrl, supabaseKey);
+}
+
 exports.handler = async function(event, context) {
   try {
+    const supabase = getSupabase();
+
     if (event.httpMethod === "GET") {
       const { data, error } = await supabase
         .from("mensajes")
