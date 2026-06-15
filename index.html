@@ -90,6 +90,8 @@
 
         <label for="mensaje">Mensaje</label>
         <textarea id="mensaje" name="mensaje" rows="5" placeholder="Escribe un mensaje..." required></textarea>
+        <small id="charCount" style="display:block;margin-top:4px;color:#64748b;">0 caracteres</small>
+        <small id="validationMsg" style="display:none;color:#dc2626;margin-top:4px;">El mensaje debe tener al menos 10 caracteres</small>
 
         <button id="btnEnviar" type="submit">Enviar al backend</button>
       </form>
@@ -99,6 +101,7 @@
     <section class="card">
       <h2>Mensajes</h2>
       <button id="btnCargar">Cargar mensajes demo</button>
+      <button id="btnLimpiar" style="margin-top:8px;background:#dc2626;">Limpiar mensajes</button>
       <div id="listaMensajes"></div>
     </section>
   </main>
@@ -109,12 +112,41 @@
     const listaMensajes = document.getElementById("listaMensajes");
     const btnEnviar = document.getElementById("btnEnviar");
     const btnCargar = document.getElementById("btnCargar");
+    const btnLimpiar = document.getElementById("btnLimpiar");
+    const mensajeInput = document.getElementById("mensaje");
+    const charCount = document.getElementById("charCount");
+    const validationMsg = document.getElementById("validationMsg");
 
     const API_BASE = "/api";
+    const STORAGE_KEY = "mensajes_app";
 
     function mostrarEstado(texto, tipo) {
       estado.textContent = texto;
       estado.className = "estado " + tipo;
+    }
+
+    function actualizarContador() {
+      const len = mensajeInput.value.length;
+      charCount.textContent = `${len} caracteres`;
+      if (len < 10) {
+        validationMsg.style.display = "block";
+        btnEnviar.disabled = true;
+      } else {
+        validationMsg.style.display = "none";
+        btnEnviar.disabled = false;
+      }
+    }
+
+    mensajeInput.addEventListener("input", actualizarContador);
+    actualizarContador();
+
+    function guardarEnStorage(mensajes) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mensajes));
+    }
+
+    function cargarDeStorage() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      return data ? JSON.parse(data) : [];
     }
 
     function renderMensaje(item) {
@@ -128,6 +160,19 @@
       listaMensajes.prepend(div);
     }
 
+    function renderMensajesDesdeStorage() {
+      const mensajes = cargarDeStorage();
+      listaMensajes.innerHTML = "";
+      mensajes.forEach(renderMensaje);
+    }
+
+    function agregarMensajeYGuardar(item) {
+      renderMensaje(item);
+      const mensajes = cargarDeStorage();
+      mensajes.push(item);
+      guardarEnStorage(mensajes);
+    }
+
     async function cargarMensajes() {
       listaMensajes.innerHTML = "<p>Cargando...</p>";
       try {
@@ -139,7 +184,12 @@
         }
 
         listaMensajes.innerHTML = "";
-        result.data.forEach(renderMensaje);
+        result.data.forEach(item => {
+          renderMensaje(item);
+          const mensajes = cargarDeStorage();
+          mensajes.push(item);
+          guardarEnStorage(mensajes);
+        });
       } catch (error) {
         listaMensajes.innerHTML = `<p style="color:red">${error.message}</p>`;
       }
@@ -171,17 +221,26 @@
         }
 
         mostrarEstado(result.message, "ok");
-        renderMensaje(result.data);
+        agregarMensajeYGuardar(result.data);
         form.reset();
+        actualizarContador();
       } catch (error) {
         mostrarEstado(error.message, "error");
       } finally {
         btnEnviar.disabled = false;
         btnEnviar.textContent = "Enviar al backend";
+        actualizarContador();
       }
     });
 
     btnCargar.addEventListener("click", cargarMensajes);
+
+    btnLimpiar.addEventListener("click", () => {
+      listaMensajes.innerHTML = "";
+      guardarEnStorage([]);
+    });
+
+    renderMensajesDesdeStorage();
   </script>
 </body>
 </html>

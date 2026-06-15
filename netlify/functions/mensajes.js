@@ -1,3 +1,9 @@
+const { createClient } = require("@supabase/supabase-js");
+
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
 function respuesta(statusCode, data) {
   return {
     statusCode,
@@ -15,19 +21,18 @@ function validarEmail(email) {
 exports.handler = async function(event, context) {
   try {
     if (event.httpMethod === "GET") {
-      const mensajesDemo = [
-        {
-          id: 1,
-          nombre: "Ana",
-          email: "ana@correo.com",
-          mensaje: "Hola, este es un mensaje de ejemplo.",
-          fecha: new Date().toISOString()
-        }
-      ];
+      const { data, error } = await supabase
+        .from("mensajes")
+        .select("*")
+        .order("fecha", { ascending: false });
+
+      if (error) {
+        return respuesta(500, { ok: false, error: error.message });
+      }
 
       return respuesta(200, {
         ok: true,
-        data: mensajesDemo
+        data: data || []
       });
     }
 
@@ -56,18 +61,20 @@ exports.handler = async function(event, context) {
         });
       }
 
-      const nuevoMensaje = {
-        id: Date.now(),
-        nombre,
-        email,
-        mensaje,
-        fecha: new Date().toISOString()
-      };
+      const { data, error } = await supabase
+        .from("mensajes")
+        .insert([{ nombre, email, mensaje }])
+        .select()
+        .single();
+
+      if (error) {
+        return respuesta(500, { ok: false, error: error.message });
+      }
 
       return respuesta(201, {
         ok: true,
         message: "Mensaje recibido correctamente.",
-        data: nuevoMensaje
+        data
       });
     }
 
